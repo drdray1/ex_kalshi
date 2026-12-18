@@ -142,6 +142,28 @@ config :ex_kalshi, :config,
   timeout: 30_000
 ```
 
+`timeout` is the per-request receive timeout in milliseconds (default
+30_000). The client retries transient failures up to 3 times with
+exponential backoff, so a dead endpoint can hold a call for roughly
+`4 × timeout` — lower it when your caller runs under a tighter budget.
+
+## Error Handling
+
+Every endpoint funnels its result through `ExKalshi.Client.handle_response/1`,
+so failures arrive in one of these shapes:
+
+| Shape | Meaning |
+|---|---|
+| `{:error, :unauthorized}` | HTTP 401 — bad key id, bad signature, or production keys pointed at the demo URL |
+| `{:error, :forbidden}` | HTTP 403 |
+| `{:error, :not_found}` | a bare HTTP 404 |
+| `{:error, {:not_found, "message (CODE)"}}` | a 404 carrying Kalshi's account-level refusal code (e.g. `user_not_found`) |
+| `{:error, :rate_limited}` | HTTP 429 |
+| `{:error, {:signature_failed, reason}}` | the request could not be signed with the stored private key |
+| `{:error, {:api_error, status, message}}` | any other 4xx/5xx |
+| `{:error, {:unexpected_status, status}}` | a non-2xx without a body |
+| `{:error, {:connection_error, reason}}` | the request never got an answer (DNS, TCP, TLS, timeout) |
+
 ## Testing in your app
 
 ```elixir
